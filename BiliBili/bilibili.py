@@ -6,8 +6,6 @@ from rclpy.node import Node
 from geometry_msgs.msg import Twist
 from turtlesim.msg import Pose
 
-#Flag = False
-
 class TurtleNigga(Node):
     def __init__(self):
         super().__init__('turtle_nigga')
@@ -16,15 +14,19 @@ class TurtleNigga(Node):
         self.timer = self.create_timer(0.1, self.niggamooove)
 
         self.currentPose = Pose()
-        self.LinearError = 0.005
-        self.AngularError = 0.005
+        self.LinearError = 0.001
+        self.AngularError = 0.001
 
-        self.targetx = 10.0
+        self.targetx = 1.0
         self.targety = 1.0
         self.targetO = math.pi/2
 
+        self.linearKp = 8.0
+        self.angularKp = 6.0
+
         self.positionreached = False
         self.orientationreached = False
+
         self.Flag = False
 
     def wyanig(self, pose):
@@ -49,45 +51,34 @@ class TurtleNigga(Node):
         dispy = self.targety - self.currenty
 
         fang = math.atan2(dispy, dispx)
+        ffang = fang - self.currentPose.theta
+        ffang = math.atan2(math.sin(ffang), math.cos(ffang))
         
-        return fang
+        return ffang
 
     def niggamooove(self):
         msg = Twist()
 
-        if self.positionreached == True and self.orientationreached == True:
-            msg.linear.x = 0.0
-            msg.angular.z = 0.0
-            self.publisher.publish(msg)
-            self.Flag = True
-#            self.get_logger().info("Target Reached")
-#            self.get_logger().info("X Coord = " + str(self.currentPose.x))
-#            self.get_logger().info("Y Coord = " + str(self.currentPose.y))
-#            self.get_logger().info("Theta = " + str(self.currentPose.theta))
-            return
-        
-        elif self.positionreached == False:
+        if self.positionreached == False:
             dist = self.targetdist()
-            ang = self.targetang() - self.currentPose.theta
+            ang = self.targetang()
+            orient = self.targetO - self.currentPose.theta
+            orient = math.atan2(math.sin(orient), math.cos(orient))
 
             if dist > self.LinearError:
-#                msg.linear.x = 3.0
-#                msg.angular.z = ang
-#                self.publisher.publish(msg)
-
                 if abs(ang) > self.LinearError:
-                    if ang > 0:
-                        msg.linear.x = 0.0
-                        msg.angular.z = 1.0
-                    else:
-                        msg.linear.x = 0.0
-                        msg.angular.z = -1.0
+                    msg.linear.x = 0.0
+                    msg.angular.z = self.angularKp * ang
                     self.publisher.publish(msg)
                 else:
-                    msg.linear.x = min(3.0,dist)
-                    msg.angular.z = ang
+                    msg.linear.x = self.linearKp * dist
+                    msg.angular.z = self.angularKp * ang
                     self.publisher.publish(msg)
-                    #return
+                    
+            elif abs(orient) > self.AngularError:
+                msg.linear.x = 0.0
+                msg.angular.z = self.angularKp * orient
+                self.publisher.publish(msg)
                 
             else:
                 self.positionreached = True
@@ -96,23 +87,6 @@ class TurtleNigga(Node):
                 self.publisher.publish(msg)
                 self.get_logger().info("Position Reached")
                 return
-         
-        if self.positionreached == True and self.orientationreached == False:
-            ang = self.targetO - self.currentPose.theta
-            msg.linear.x = 0.0
-            
-            if abs(ang) < self.AngularError:
-                self.orientationreached = True
-                msg.angular.z = 0.0
-                self.publisher.publish(msg)
-                self.get_logger().info("Orientation Reached")
-                return
-            else:
-                if ang > 0:
-                    msg.angular.z = min(1.0,ang)
-                else:
-                    msg.angular.z = min(-1.0,ang)
-                self.publisher.publish(msg)
 
 def main(args=None):
     rclpy.init(args=args)
